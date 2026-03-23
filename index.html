@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>NEXUS | SOVEREIGN COMMAND</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=JetBrains+Mono&display=swap');
+        
+        :root { 
+            --neon: #00f2ff; --pink: #ff007a; --gold: #f1c40f; 
+            --bg: #020205; --glass: rgba(15, 15, 35, 0.98); 
+            --red: #ff3e3e; --green: #2ecc71; 
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: white; font-family: 'JetBrains Mono', monospace; position: fixed; }
+        
+        canvas { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+
+        /* GLOBAL BROADCAST BANNER */
+        #royal-banner { 
+            position: fixed; top: 0; left: 0; right: 0; height: 40px; 
+            background: linear-gradient(90deg, transparent, var(--gold), transparent); 
+            color: black; z-index: 3000; display: none; align-items: center; 
+            justify-content: center; font-family: 'Orbitron'; font-size: 0.6rem; 
+            font-weight: 900; border-bottom: 2px solid var(--gold); 
+            text-transform: uppercase; letter-spacing: 2px; text-align: center;
+        }
+
+        /* HUD & NAVIGATION */
+        #hud { position: fixed; top: 55px; left: 15px; right: 15px; z-index: 2000; display: none; justify-content: space-between; align-items: center; pointer-events: none; }
+        .nav-bar { display: flex; gap: 5px; pointer-events: auto; }
+        .nav-btn { 
+            background: var(--glass); color: white; border: 1px solid rgba(255,255,255,0.1); 
+            padding: 10px 12px; border-radius: 8px; cursor: pointer; 
+            font-family: 'Orbitron'; font-size: 0.4rem; backdrop-filter: blur(10px); 
+        }
+        .nav-btn.active { background: var(--neon); color: black; font-weight: 900; border: 1px solid var(--neon); }
+
+        /* SCREENS */
+        .screen { 
+            position: fixed; inset: 0; z-index: 100; display: none; 
+            flex-direction: column; padding: 130px 20px 40px 20px; 
+            overflow-y: auto; background: rgba(0,0,0,0.95); backdrop-filter: blur(25px); 
+        }
+        .panel { 
+            background: var(--glass); border-radius: 15px; padding: 20px; 
+            border: 1px solid rgba(255,255,255,0.1); width: 100%; 
+            margin-bottom: 15px; max-width: 450px; margin-left: auto; margin-right: auto; 
+        }
+
+        /* UI ELEMENTS */
+        .input-field { 
+            width: 100%; padding: 14px; margin: 8px 0; background: #000; 
+            border: 1px solid #333; color: white; border-radius: 10px; 
+            font-family: 'Orbitron'; text-align: center; font-size: 0.8rem; 
+        }
+        .action-btn { 
+            width: 100%; padding: 16px; border-radius: 12px; border: none; 
+            font-weight: 900; cursor: pointer; background: var(--pink); 
+            color: white; font-family: 'Orbitron'; text-transform: uppercase; 
+            font-size: 0.55rem; transition: transform 0.1s, filter 0.2s; 
+        }
+        .action-btn:active { transform: scale(0.96); }
+
+        #q-text { font-size: 4rem; font-family: 'Orbitron'; color: var(--neon); text-align: center; margin: 20px 0; transition: 0.1s; }
+        .tag { font-size: 0.4rem; color: var(--neon); text-transform: uppercase; display: block; margin-bottom: 5px; letter-spacing: 2px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+        /* SPECIAL STATES */
+        .surge-active { border: 2px solid var(--green) !important; animation: surgeGlow 1s infinite alternate; }
+        @keyframes surgeGlow { from { box-shadow: 0 0 5px var(--green); } to { box-shadow: 0 0 20px var(--green); } }
+
+        .glitch-text { animation: glitchSkew 0.2s infinite; color: var(--red) !important; }
+        @keyframes glitchSkew { 
+            0% { transform: skew(0deg); } 20% { transform: skew(10deg); } 
+            40% { transform: skew(-10deg); } 100% { transform: skew(0deg); } 
+        }
+    </style>
+</head>
+<body>
+
+    <div id="royal-banner">CONNECTING TO NEXUS...</div>
+    <canvas id="world"></canvas>
+
+    <div id="screen-auth" class="screen" style="display:flex; justify-content:center; align-items:center; z-index:5000; padding:0;">
+        <div class="panel" style="max-width: 340px; text-align:center; border: 2px solid var(--neon);">
+            <h1 style="font-family:'Orbitron'; color:var(--neon); margin:0 0 20px 0; letter-spacing:6px; font-size: 2rem;">NEXUS</h1>
+            <input type="text" id="auth-u" class="input-field" placeholder="TERMINAL ID">
+            <input type="password" id="auth-p" class="input-field" placeholder="PASSCODE">
+            <button class="action-btn" style="background:var(--neon); color:black;" onclick="Auth.execute()">INITIALIZE</button>
+        </div>
+    </div>
+
+    <div id="hud">
+        <div style="font-family:'Orbitron'; color:var(--gold); background:var(--glass); padding:10px 15px; border-radius:10px; border: 1px solid var(--gold); pointer-events:auto;">💎 <span id="gems-display">0</span></div>
+        <div class="nav-bar">
+            <button id="nav-core" class="nav-btn" onclick="Router.go('core')">MATH</button>
+            <button id="nav-shop" class="nav-btn" onclick="Router.go('shop')">SHOP</button>
+            <button id="nav-rank" class="nav-btn" onclick="Router.go('rank')">RANK</button>
+            <button id="nav-vault" class="nav-btn" onclick="Router.go('vault')">VAULT</button>
+            <button id="nav-king" class="nav-btn" style="display:none; color:var(--gold);" onclick="Router.go('king')">KING</button>
+        </div>
+    </div>
+
+    <div id="screen-core" class="screen">
+        <div style="text-align:center; margin:auto; width: 100%;">
+            <div id="q-text">0 × 0</div>
+            <div id="opt-grid" style="max-width: 400px; margin: auto;"></div>
+        </div>
+    </div>
+    
+    <div id="screen-shop" class="screen">
+        <h2 style="font-family:'Orbitron'; text-align:center; letter-spacing:3px;">MARKETPLACE</h2>
+        <div class="panel" style="text-align:center; border: 2px solid var(--gold); margin-top: 20px;">
+            <p class="tag" style="color:var(--gold);">LEGENDARY STATUS</p>
+            <h3 style="margin:15px 0; font-family: 'Orbitron';">THE GOLDEN THRONE</h3>
+            <button class="action-btn" style="background:var(--gold); color:black;" onclick="App.buyThrone()">100,000 GEMS</button>
+        </div>
+    </div>
+
+    <div id="screen-vault" class="screen">
+        <h2 style="font-family:'Orbitron'; text-align:center; color:var(--gold); letter-spacing:3px;">THE VAULT</h2>
+        <div class="panel" style="border: 1px solid var(--neon);">
+            <p class="tag" style="color:var(--neon);">PURCHASE GEM DEPOSITS</p>
+            <div id="vault-grid" class="grid"></div>
+        </div>
+        <div class="panel" style="border: 1px solid var(--gold);">
+            <p class="tag" style="text-align:center;">REDEEM SOVEREIGN KEY</p>
+            <input type="text" id="vault-key" class="input-field" placeholder="NX-XXXXXX">
+            <button class="action-btn" style="background:white; color:black;" onclick="App.claimVaultKey()">ACTIVATE KEY</button>
+        </div>
+    </div>
+
+    <div id="screen-rank" class="screen">
+        <h2 style="font-family:'Orbitron'; text-align:center;">LEADERBOARD</h2>
+        <div id="leaderboard-box" class="panel"></div>
+    </div>
+
+    <div id="screen-king" class="screen">
+        <h2 style="font-family:'Orbitron'; text-align:center; color:var(--gold);">KING COMMAND</h2>
+        
+        <div class="panel" style="border: 2px solid var(--gold);">
+            <p class="tag" style="color:var(--gold);">GLOBAL BROADCAST</p>
+            <input type="text" id="k-msg" class="input-field" placeholder="MESSAGE ALL TERMINALS...">
+            <button class="action-btn" style="background:var(--gold); color:black;" onclick="App.sendBroadcast()">TRANSMIT</button>
+        </div>
+
+        <div class="panel" style="border: 2px solid var(--red);">
+            <p class="tag" style="color:var(--red);">PURCHASE REQUEST LOGS</p>
+            <div id="k-reqs" style="font-size:0.5rem; color:var(--neon); line-height:1.6; max-height:100px; overflow-y:auto; padding: 10px; background: rgba(0,0,0,0.5);">None.</div>
+            <button class="action-btn" style="background:#333; margin-top:10px; font-size:0.4rem;" onclick="App.clearReqs()">WIPE LOGS</button>
+        </div>
+
+        <div class="panel" style="border: 2px solid var(--neon);">
+            <p class="tag" style="color:var(--neon);">EVENT TRIGGERS</p>
+            <div class="grid">
+                <button class="action-btn" style="background:#0a2a0a; font-size:0.4rem;" onclick="App.setEvent('surge')">HYDRA SURGE (-$2)</button>
+                <button class="action-btn" style="background:#ff007a; font-size:0.4rem;" onclick="App.setEvent('glitch')">GLITCH MODE</button>
+                <button class="action-btn" style="background:#333; font-size:0.4rem; grid-column: span 2;" onclick="App.setEvent('clear')">RESET SYSTEM</button>
+            </div>
+        </div>
+
+        <div class="panel" style="border: 1px solid var(--gold);">
+            <p class="tag">MINT SECURE KEY</p>
+            <input type="text" id="m-user" class="input-field" placeholder="RECIPIENT">
+            <input type="number" id="m-amt" class="input-field" placeholder="GEMS">
+            <button class="action-btn" style="background:var(--gold); color:black;" onclick="App.mint()">GENERATE KEY</button>
+            <div id="key-out" style="margin-top:15px; font-size:0.7rem; color:var(--neon); text-align:center; font-weight: bold;"></div>
+        </div>
+    </div>
+
+<script>
+const Auth = {
+    execute() {
+        const u = document.getElementById('auth-u').value.toUpperCase().trim(), p = document.getElementById('auth-p').value.trim();
+        if(u === 'KING' && p === 'idk') return this.login({name:'KING', gems:999999});
+        let saved = localStorage.getItem('nexus_u_' + u);
+        if(!saved) {
+            let n = {name:u, pass:p, gems:500};
+            localStorage.setItem('nexus_u_'+u, JSON.stringify(n)); this.login(n);
+        } else {
+            let d = JSON.parse(saved); if(d.pass===p) this.login(d); else alert("ACCESS DENIED");
+        }
+    },
+    login(d) {
+        document.getElementById('screen-auth').style.display='none'; 
+        document.getElementById('hud').style.display='flex'; 
+        document.getElementById('royal-banner').style.display='flex';
+        if(d.name === 'KING') document.getElementById('nav-king').style.display='block';
+        App.run(d); Router.go('core');
+    }
+};
+
+const Router = {
+    go(s) {
+        document.querySelectorAll('.screen').forEach(x => x.style.display='none');
+        document.querySelectorAll('.nav-btn').forEach(x => x.classList.remove('active'));
+        document.getElementById('screen-'+s).style.display = (s==='core'?'flex':'block');
+        if(document.getElementById('nav-'+s)) document.getElementById('nav-'+s).classList.add('active');
+        if(s==='king') { App.updateReqs(); App.drawLedger(); }
+        if(s==='rank') App.drawRank();
+        if(s==='vault') App.drawVault();
+    }
+};
+
+const App = {
+    run(d) {
+        this.u = d.name; this.gems = d.gems;
+        this.init3D(); this.nextQ(); this.animate(); this.sync();
+        setInterval(() => this.broadcastCheck(), 1000); 
+    },
+    sync() {
+        document.getElementById('gems-display').innerText = this.gems.toLocaleString();
+        if(this.u !== 'KING') {
+            let d = JSON.parse(localStorage.getItem('nexus_u_'+this.u)) || {};
+            d.gems = this.gems;
+            localStorage.setItem('nexus_u_'+this.u, JSON.stringify(d));
+        }
+    },
+    sendBroadcast() {
+        const msg = document.getElementById('k-msg').value;
+        if(msg) { localStorage.setItem('nexus_msg', msg.toUpperCase()); document.getElementById('k-msg').value = ''; }
+    },
+    setEvent(type) {
+        if(type === 'surge') {
+            localStorage.setItem('nexus_msg', '🐲 HYDRA SURGE: VAULT PRICES CRASHED BY $2! 🐲');
+            localStorage.setItem('nexus_surge', 'true');
+            localStorage.setItem('nexus_glitch', 'false');
+        } else if(type === 'glitch') {
+            localStorage.setItem('nexus_msg', '👾 SYSTEM ERROR: REALITY COLLAPSE 👾');
+            localStorage.setItem('nexus_glitch', 'true');
+            localStorage.setItem('nexus_surge', 'false');
+        } else {
+            localStorage.setItem('nexus_msg', 'NEXUS SECURE TERMINAL');
+            localStorage.setItem('nexus_surge', 'false');
+            localStorage.setItem('nexus_glitch', 'false');
+            this.scene.background = new THREE.Color(0x020205);
+        }
+    },
+    broadcastCheck() {
+        const b = localStorage.getItem('nexus_msg') || "NEXUS SECURE TERMINAL";
+        document.getElementById('royal-banner').innerText = b;
+        if(localStorage.getItem('nexus_glitch') === 'true') {
+            this.scene.background = new THREE.Color(Math.random() * 0xffffff);
+        }
+    },
+    drawVault() {
+        const grid = document.getElementById('vault-grid');
+        const surge = localStorage.getItem('nexus_surge') === 'true';
+        const packs = [{amt: 500, p: surge ? 0.99 : 2.99}, {amt: 2500, p: surge ? 9.99 : 11.99}, {amt: 5000, p: surge ? 18.99 : 20.99}];
+        grid.innerHTML = packs.map((p, i) => `
+            <button class="action-btn ${surge?'surge-active':''}" 
+                    style="background:${surge ? '#0a2a0a' : '#111'}; border:1px solid ${surge ? 'var(--green)' : '#333'}; ${i==2?'grid-column:span 2':''}" 
+                    onclick="App.reqPurchase(${p.amt}, ${p.p})">
+                ${p.amt} GEMS <br> $${p.p.toFixed(2)} ${surge ? '(SURGE)' : ''}
+            </button>`).join('');
+    },
+    reqPurchase(amt, p) {
+        let r = JSON.parse(localStorage.getItem('nexus_reqs') || "[]");
+        r.push(`${this.u}: ${amt} GEMS ($${p.toFixed(2)})`);
+        localStorage.setItem('nexus_reqs', JSON.stringify(r));
+        alert("TRANSACTION REQUESTED.");
+    },
+    updateReqs() {
+        const l = document.getElementById('k-reqs');
+        let r = JSON.parse(localStorage.getItem('nexus_reqs') || "[]");
+        l.innerHTML = r.length ? r.map(x => `<div>• ${x}</div>`).join('') : "No pending requests.";
+    },
+    clearReqs() { localStorage.setItem('nexus_reqs', "[]"); this.updateReqs(); },
+    mint() {
+        const t = document.getElementById('m-user').value.toUpperCase().trim(), v = document.getElementById('m-amt').value;
+        if(!t || !v) return;
+        const k = "NX-" + Math.random().toString(36).substring(7).toUpperCase();
+        let keys = JSON.parse(localStorage.getItem('nexus_keys') || "[]");
+        keys.push({k, v: parseInt(v), o: t}); 
+        localStorage.setItem('nexus_keys', JSON.stringify(keys));
+        document.getElementById('key-out').innerText = `KEY FOR ${t}: ${k}`;
+    },
+    claimVaultKey() {
+        const val = document.getElementById('vault-key').value.toUpperCase().trim();
+        let keys = JSON.parse(localStorage.getItem('nexus_keys') || "[]");
+        let idx = keys.findIndex(x => x.k === val && x.o === this.u);
+        if(idx !== -1) {
+            this.gems += keys[idx].v; keys.splice(idx, 1); 
+            localStorage.setItem('nexus_keys', JSON.stringify(keys));
+            this.sync(); confetti(); alert("DEPOSIT VERIFIED.");
+            document.getElementById('vault-key').value = '';
+        } else alert("INVALID KEY");
+    },
+    nextQ() {
+        let a=Math.floor(Math.random()*12)+1, b=Math.floor(Math.random()*12)+1; this.ans = a*b;
+        const q = document.getElementById('q-text'); 
+        q.innerText = `${a} × ${b}`; q.classList.remove('glitch-text');
+        const g = document.getElementById('opt-grid'); g.innerHTML = '';
+        [this.ans, this.ans+Math.floor(Math.random()*5)+1, this.ans-Math.floor(Math.random()*5)-1].sort(()=>Math.random()-0.5).forEach(o => {
+            const btn = document.createElement('button'); btn.className='action-btn'; btn.innerText = o; btn.style.marginBottom="10px";
+            btn.onclick = () => {
+                if(o===this.ans) { this.gems+=50; confetti(); this.nextQ(); }
+                else { 
+                    this.gems = Math.max(0, this.gems-100); 
+                    q.innerText = "ERROR -100"; q.classList.add('glitch-text');
+                    setTimeout(()=>this.nextQ(), 700);
+                }
+                this.sync();
+            };
+            g.appendChild(btn);
+        });
+    },
+    init3D() {
+        this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x020205);
+        this.camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        this.renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('world'), alpha: true });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(10,3,100,16), new THREE.MeshBasicMaterial({color:0x00f2ff, wireframe:true}));
+        this.scene.add(this.mesh); this.camera.position.z = 40;
+    },
+    animate() { requestAnimationFrame(()=>this.animate()); if(this.mesh) this.mesh.rotation.y+=0.015; this.renderer.render(this.scene, this.camera); },
+    drawRank() {
+        const b = document.getElementById('leaderboard-box'); b.innerHTML = '';
+        let u = []; for(let i=0; i<localStorage.length; i++) if(localStorage.key(i).startsWith('nexus_u_')) {
+            let d = JSON.parse(localStorage.getItem(localStorage.key(i))); if(d.name!=='KING') u.push(d);
+        }
+        u.sort((a,b)=>b.gems-a.gems).forEach((x, i) => { b.innerHTML += `<div style="padding:10px; border-bottom:1px solid rgba(255,255,255,0.1);">#${i+1} ${x.name} — ${x.gems.toLocaleString()}</div>`; });
+    },
+    buyThrone() {
+        if(this.gems >= 100000) { this.gems -= 100000; this.sync(); confetti(); alert("YOU HAVE ASCENDED."); }
+        else alert("INSUFFICIENT GEMS");
+    }
+};
+</script>
+</body>
+</html>
